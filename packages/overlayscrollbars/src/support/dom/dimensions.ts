@@ -79,6 +79,19 @@ export const getFractionalSize = (elm: HTMLElementTarget): Readonly<WH> => {
 export const getBoundingClientRect = (elm: HTMLElement): DOMRect => elm.getBoundingClientRect();
 
 /**
+ * Returns the width and height scale which transforms (e.g. a `scale()` on an ancestor) apply to the passed element. Untransformed axes are `1`.
+ * @param elm The element of which the scale shall be returned.
+ */
+export const getElementScale = (elm: HTMLElement): Readonly<WH> => {
+  const { width, height } = getBoundingClientRect(elm);
+  const { w, h } = getOffsetSize(elm);
+  return {
+    w: mathRound(width) / w || 1,
+    h: mathRound(height) / h || 1,
+  };
+};
+
+/**
  * Determines whether the passed element has any dimensions.
  * @param elm The element.
  */

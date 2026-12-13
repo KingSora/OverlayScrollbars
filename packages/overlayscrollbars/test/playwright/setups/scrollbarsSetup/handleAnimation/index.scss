@@ -1,0 +1,48 @@
+#stage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 20px;
+}
+.host {
+  width: 200px;
+  height: 150px;
+  background: lightgoldenrodyellow;
+}
+.row {
+  height: 17px;
+}
+.wide {
+  width: 400px;
+  height: 1px;
+}
+.scaled {
+  transform: scale(1.5);
+  transform-origin: 0 0;
+}
+.os-scrollbar-vertical .os-scrollbar-handle {
+  height: round(down, calc(var(--os-viewport-percent) * 100%), 1px);
+}
+.os-scrollbar-horizontal .os-scrollbar-handle {
+  width: round(down, calc(var(--os-viewport-percent) * 100%), 1px);
+}
+
+// the `handleAnimation: false` example from the README, scoped to one host
+@supports (timeline-scope: --a) {
+  .css-handle {
+    timeline-scope: --viewport-y;
+
+    [data-overlayscrollbars-viewport] {
+      scroll-timeline: --viewport-y block;
+    }
+    .os-scrollbar-vertical .os-scrollbar-handle {
+      animation: handle-y linear both;
+      animation-timeline: --viewport-y;
+    }
+  }
+}
+@keyframes handle-y {
+  to {
+    translate: 0 calc(100cqh - 100%);
+  }
+}

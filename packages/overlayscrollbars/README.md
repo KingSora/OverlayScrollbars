@@ -409,6 +409,7 @@ const defaultOptions = {
     dragScroll: true,
     clickScroll: false,
     pointers: ['mouse', 'touch', 'pen'],
+    handleAnimation: null,
   },
 };
 ```
@@ -618,6 +619,56 @@ Can also be a function which customizes the click scroll behavior.
 
 The [`PointerTypes`](https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent/pointerType) the plugin should react to.
 
+### `scrollbars.handleAnimation`
+
+| type  | default |
+| :--- | :--- |
+| `((info: ScrollbarsHandleAnimationInfo) => { easing?: string } \| null \| undefined) \| false \| null` | `null` |
+
+Customizes the scroll timeline animation which positions the scrollbar handles. Only used in browsers which support the [`ScrollTimeline`](https://developer.mozilla.org/en-US/docs/Web/API/ScrollTimeline) API, elsewhere the handle is positioned through the `--os-scroll-percent` custom property.
+
+The function receives whether the scrollbar is horizontal and the current `trackSize` and `handleSize` in CSS pixels, unaffected by scale transforms on ancestors. It is called again on every update which can change these sizes.
+
+Example: snap the handle to whole pixels while keeping the animation on the compositor:
+
+```js
+OverlayScrollbars(target, {
+  scrollbars: {
+    handleAnimation: ({ trackSize, handleSize }) => ({
+      // jump-none needs at least 2 steps, also when the track has no travel (e.g. no overflow)
+      easing: `steps(${Math.max(2, Math.round(trackSize - handleSize) + 1)}, jump-none)`,
+    }),
+  },
+});
+```
+
+> __Note__: Whole pixel positions also need a whole pixel handle size, e.g. `height: round(down, calc(var(--os-viewport-percent) * 100%), 1px)` on `.os-scrollbar-vertical .os-scrollbar-handle`.
+
+#### Positioning the handles with CSS
+
+`false` creates no animation, so your CSS can position the handles instead, e.g. with a [scroll-driven animation](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_scroll-driven_animations). OverlayScrollbars then doesn't position the handles itself in browsers which support the ScrollTimeline API.
+
+This positions the vertical handle like the default animation does, as a starting point for your own keyframes or timing function:
+
+```css
+@supports (timeline-scope: --a) {
+  [data-overlayscrollbars] { timeline-scope: --viewport-y; }
+  [data-overlayscrollbars-viewport] { scroll-timeline: --viewport-y block; }
+  .os-scrollbar-vertical .os-scrollbar-handle {
+    animation: handle-y linear both;
+    animation-timeline: --viewport-y;
+  }
+}
+@keyframes handle-y { to { translate: 0 calc(100cqh - 100%); } }
+```
+
+```js
+// keep the default animation where the CSS above doesn't apply
+OverlayScrollbars(target, {
+  scrollbars: { handleAnimation: CSS.supports('timeline-scope', '--a') ? false : null },
+});
+```
+
 #### TypeScript 
 
 ```ts
@@ -689,6 +740,8 @@ type Options = {
     clickScroll: ScrollbarsClickScrollBehavior;
     // An array of pointer types that shall be supported.
     pointers: string[] | null;
+    // Customizes the scroll timeline animation which positions the scrollbar handles.
+    handleAnimation: ScrollbarsHandleAnimation;
   };
 };
 
@@ -763,6 +816,22 @@ interface ScrollbarsClickScrollBehaviorOptions {
   clickPressDelay: number;
   // The duration in milliseconds it takes to travel one viewport unit during press scroll. Default: `90`.
   pressDistanceDuration: number;
+}
+
+type ScrollbarsHandleAnimation =
+  | ((
+      info: ScrollbarsHandleAnimationInfo
+    ) => Pick<EffectTiming, 'easing'> | false | null | undefined | void)
+  | false
+  | null;
+
+interface ScrollbarsHandleAnimationInfo {
+  // Whether the scrollbar is horizontal.
+  isHorizontal: boolean;
+  // The size of the track in pixels.
+  trackSize: number;
+  // The size of the handle in pixels.
+  handleSize: number;
 }
 ```
 

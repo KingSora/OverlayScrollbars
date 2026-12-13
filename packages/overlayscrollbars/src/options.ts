@@ -160,6 +160,28 @@ export type ScrollbarsClickScrollBehavior =
     ) => Partial<ScrollbarsClickScrollBehaviorOptions> | false | null | undefined | void);
 
 /**
+ * The sizes passed to the `scrollbars.handleAnimation` function, in CSS pixels along the scrollbar axis and unaffected by scale transforms.
+ */
+export interface ScrollbarsHandleAnimationInfo {
+  /** Whether the scrollbar is horizontal. */
+  isHorizontal: boolean;
+  /** The size of the track in pixels. */
+  trackSize: number;
+  /** The size of the handle in pixels. */
+  handleSize: number;
+}
+
+/**
+ * A function returning the timing of the handle animation, called again whenever the sizes change.
+ */
+export type ScrollbarsHandleAnimation =
+  | ((
+      info: ScrollbarsHandleAnimationInfo
+    ) => Pick<EffectTiming, 'easing'> | false | null | undefined | void)
+  | false
+  | null;
+
+/**
  * If a tuple is provided you can customize the `timeout` and the `maxWait` in milliseconds. The third value `leading` indicates whether the debounce is also executed on the leading edge.
  * A single number customizes the `timeout` in milliseconds.
  * If the `timeout` is `0`, a debounce still exists. (its executed via `requestAnimationFrame`).
@@ -273,6 +295,11 @@ export type Options = {
      * https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent/pointerType
      */
     pointers: string[] | null;
+    /**
+     * Customizes the handle animation in browsers which support the ScrollTimeline API.
+     * `null` keeps the default animation, `false` creates none so CSS can position the handles.
+     */
+    handleAnimation: ScrollbarsHandleAnimation;
   };
 };
 
@@ -315,6 +342,7 @@ export const defaultOptions: ReadonlyOptions = {
     dragScroll: true,
     clickScroll: false,
     pointers: ['mouse', 'touch', 'pen'],
+    handleAnimation: null,
   },
 } satisfies OptionsObject & Options;
 

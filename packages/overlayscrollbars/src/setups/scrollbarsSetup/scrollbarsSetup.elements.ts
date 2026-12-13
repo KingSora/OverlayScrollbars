@@ -8,6 +8,7 @@ import type { StructureSetupElementsObj } from '../structureSetup/structureSetup
 import type { ScrollbarsSetupEvents } from './scrollbarsSetup.events';
 import type { DeepReadonly, StyleObject } from '../../typings';
 import type { StructureSetupState } from '../structureSetup';
+import type { ScrollbarsHandleAnimation } from '../../options';
 import { dynamicInitializationElement as generalDynamicInitializationElement } from '../../initialization';
 import { getEnvironment } from '../../environment';
 import {
@@ -38,6 +39,10 @@ import {
   getScrollCoordinatesPercent,
   isDefaultDirectionScrollCoordinates,
   roundCssNumber,
+  getBoundingClientRect,
+  getElementScale,
+  addEventListener,
+  isFunction,
 } from '../../support';
 
 export interface ScrollbarStructure {
@@ -66,6 +71,7 @@ export interface ScrollbarsSetupElementsObj {
   _refreshScrollbarsHandleOffset: () => void;
   _refreshScrollbarsScrollbarOffset: () => void;
   _refreshScrollbarsScrollCoordinates: () => void;
+  _refreshScrollbarsHandleAnimation: (handleAnimation: ScrollbarsHandleAnimation) => void;
   _horizontal: ScrollbarsSetupElement;
   _vertical: ScrollbarsSetupElement;
 }
@@ -105,6 +111,7 @@ export const createScrollbarsSetupElements = (
   const destroyFns: (() => void)[] = [];
   const horizontalScrollbars: ScrollbarStructure[] = [];
   const verticalScrollbars: ScrollbarStructure[] = [];
+  let handleAnimation: ScrollbarsHandleAnimation = null;
   const evaluatedScrollbarSlot = generalDynamicInitializationElement<
     [InitializationTargetElement, HTMLElement, HTMLElement]
   >(
@@ -118,6 +125,7 @@ export const createScrollbarsSetupElements = (
     if (scrollT) {
       let currAnimation: Animation | null = null;
       let currAnimationTransform: string[] = [];
+      let currAnimationEasing: string | undefined;
       const timeline = new scrollT({
         source: _scrollOffsetElement,
         axis,
@@ -129,6 +137,13 @@ export const createScrollbarsSetupElements = (
         currAnimation = null;
       };
       const _setScrollPercentAnimation = (structure: ScrollbarStructure) => {
+        if (handleAnimation === false) {
+          cancelAnimation();
+          currAnimationTransform = [];
+          currAnimationEasing = undefined;
+          return cancelAnimation;
+        }
+
         const { _scrollCoordinates } = structureSetupState;
         const defaultDirectionScroll =
           isDefaultDirectionScrollCoordinates(_scrollCoordinates)[axis];
@@ -138,16 +153,30 @@ export const createScrollbarsSetupElements = (
           getTrasformTranslateValue(`calc(-100% + 100cq${isHorizontal ? 'w' : 'h'})`, isHorizontal),
         ];
         const transform = defaultDirectionScroll ? transformArray : transformArray.reverse();
+        const sizeKey = isHorizontal ? 'width' : 'height';
+        const getUnscaledSize = (elm: HTMLElement) =>
+          getBoundingClientRect(elm)[sizeKey] /
+          getElementScale(_scrollOffsetElement)[isHorizontal ? 'w' : 'h'];
+        const { easing } =
+          (isFunction(handleAnimation) &&
+            handleAnimation({
+              isHorizontal,
+              trackSize: getUnscaledSize(structure._track),
+              handleSize: getUnscaledSize(structure._handle),
+            })) ||
+          {};
 
-        // if the animation keyframes are identical, do nothing and keep current animation
+        // if the animation keyframes and easing are identical, do nothing and keep current animation
         if (
           currAnimationTransform[0] === transform[0] &&
-          currAnimationTransform[1] === transform[1]
+          currAnimationTransform[1] === transform[1] &&
+          currAnimationEasing === easing
         ) {
           return cancelAnimation;
         }
 
         currAnimationTransform = transform;
+        currAnimationEasing = easing;
 
         cancelAnimation();
         // temporary fix for: https://github.com/KingSora/OverlayScrollbars/issues/705
@@ -158,6 +187,7 @@ export const createScrollbarsSetupElements = (
           {
             timeline,
             fill: 'both',
+            easing,
           }
         );
         /* notice how `structure._scrollbar` is animated and not `structure._handle` like in the temp. fix above
@@ -262,6 +292,13 @@ export const createScrollbarsSetupElements = (
       scrollbarStyle(verticalScrollbars, createScrollbarStyleFn(scrollPercent.y));
     }
   };
+  // temporary fix for: https://github.com/KingSora/OverlayScrollbars/issues/705
+  const refreshScrollTimelineAnimations = () => {
+    if (scrollT) {
+      horizontalScrollbars.forEach(scrollTimeline.x!._setScrollPercentAnimation);
+      verticalScrollbars.forEach(scrollTimeline.y!._setScrollPercentAnimation);
+    }
+  };
   const refreshScrollbarsScrollCoordinates = () => {
     const { _scrollCoordinates } = structureSetupState;
     const defaultDirectionScroll = isDefaultDirectionScrollCoordinates(_scrollCoordinates);
@@ -277,11 +314,11 @@ export const createScrollbarsSetupElements = (
     scrollbarStyle(horizontalScrollbars, createScrollbarStyleFn(defaultDirectionScroll.x));
     scrollbarStyle(verticalScrollbars, createScrollbarStyleFn(defaultDirectionScroll.y));
 
-    // temporary fix for: https://github.com/KingSora/OverlayScrollbars/issues/705
-    if (scrollT) {
-      horizontalScrollbars.forEach(scrollTimeline.x!._setScrollPercentAnimation);
-      verticalScrollbars.forEach(scrollTimeline.y!._setScrollPercentAnimation);
-    }
+    refreshScrollTimelineAnimations();
+  };
+  const refreshScrollbarsHandleAnimation = (newHandleAnimation: ScrollbarsHandleAnimation) => {
+    handleAnimation = newHandleAnimation;
+    refreshScrollTimelineAnimations();
   };
   const refreshScrollbarsScrollbarOffset = () => {
     if (_viewportIsTarget && !_isBody) {
@@ -339,6 +376,13 @@ export const createScrollbarsSetupElements = (
       appendChildren(track, handle),
       bind(removeElements, scrollbar),
       timeline && timeline._setScrollPercentAnimation(result),
+      // track and handle sizes can still be transitioning (e.g. the corner appearing) when an update measured them
+      timeline &&
+        addEventListener(
+          scrollbar,
+          'transitionend',
+          () => isFunction(handleAnimation) && timeline._setScrollPercentAnimation(result)
+        ),
       scrollbarsSetupEvents(result, scrollbarsAddRemoveClass, isHorizontal),
     ]);
 
@@ -362,6 +406,7 @@ export const createScrollbarsSetupElements = (
       _refreshScrollbarsHandleOffset: refreshScrollbarsHandleOffset,
       _refreshScrollbarsScrollCoordinates: refreshScrollbarsScrollCoordinates,
       _refreshScrollbarsScrollbarOffset: refreshScrollbarsScrollbarOffset,
+      _refreshScrollbarsHandleAnimation: refreshScrollbarsHandleAnimation,
       _scrollbarsAddRemoveClass: scrollbarsAddRemoveClass,
       _horizontal: {
         _scrollbarStructures: horizontalScrollbars,

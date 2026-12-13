@@ -20,6 +20,8 @@ export type {
   ScrollbarsAutoHideBehavior,
   ScrollbarsClickScrollBehavior,
   ScrollbarsClickScrollBehaviorOptions,
+  ScrollbarsHandleAnimation,
+  ScrollbarsHandleAnimationInfo,
 } from './options';
 export type {
   EventListener,
