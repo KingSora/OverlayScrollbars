@@ -53,6 +53,7 @@ export const OptionsValidationPlugin = /* @__PURE__ */ (() => ({
           dragScroll: booleanAllowedValues, // true || false
           clickScroll: scrollbarsClickScrollAllowedValues, // true || false || instant
           pointers: [oTypes.array, oTypes.null], // string array
+          handleAnimation: [oTypes.function, oTypes.null], // function || null
         },
         /*
         textarea: {

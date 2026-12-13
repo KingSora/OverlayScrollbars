@@ -109,6 +109,7 @@ export const createScrollbarsSetup = (
     _refreshScrollbarsHandleOffset,
     _refreshScrollbarsScrollCoordinates,
     _refreshScrollbarsScrollbarOffset,
+    _refreshScrollbarsHandleAnimation,
   } = elements;
   const manageScrollbarsAutoHide = (removeAutoHide: boolean, delayless?: boolean) => {
     clearAutoHideTimeout();
@@ -219,6 +220,7 @@ export const createScrollbarsSetup = (
       const [autoHideDelay] = _checkOption('scrollbars.autoHideDelay');
       const [dragScroll, dragScrollChanged] = _checkOption('scrollbars.dragScroll');
       const [clickScroll, clickScrollChanged] = _checkOption('scrollbars.clickScroll');
+      const [handleAnimation, handleAnimationChanged] = _checkOption('scrollbars.handleAnimation');
       const [overflow, overflowChanged] = _checkOption('overflow');
       const trulyAppeared = _appear && !_force;
       const updateScrollbars =
@@ -322,6 +324,14 @@ export const createScrollbarsSetup = (
         _scrollbarsAddRemoveClass(classNameScrollbarUnusable, !_hasOverflow.x, true);
         _scrollbarsAddRemoveClass(classNameScrollbarUnusable, !_hasOverflow.y, false);
         _scrollbarsAddRemoveClass(classNameScrollbarRtl, _directionIsRTL && !_isBody);
+      }
+
+      // after sizes and visibility, because the handle animation function receives the track and handle sizes
+      if (
+        handleAnimationChanged ||
+        (handleAnimation && (updateScrollbars || updateVisibility || themeChanged))
+      ) {
+        _refreshScrollbarsHandleAnimation(handleAnimation);
       }
     },
     {},

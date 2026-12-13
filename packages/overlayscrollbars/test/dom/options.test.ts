@@ -33,6 +33,7 @@ describe('options', () => {
         dragScroll: true,
         clickScroll: false,
         pointers: ['mouse', 'touch', 'pen'],
+        handleAnimation: null,
       },
     });
   });

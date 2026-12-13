@@ -409,6 +409,7 @@ const defaultOptions = {
     dragScroll: true,
     clickScroll: false,
     pointers: ['mouse', 'touch', 'pen'],
+    handleAnimation: null,
   },
 };
 ```
@@ -618,6 +619,31 @@ Can also be a function which customizes the click scroll behavior.
 
 The [`PointerTypes`](https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent/pointerType) the plugin should react to.
 
+### `scrollbars.handleAnimation`
+
+| type  | default |
+| :--- | :--- |
+| `((info: ScrollbarsHandleAnimationInfo) => { easing?: string } \| null \| undefined) \| null` | `null` |
+
+Customizes the scroll timeline animation which positions the scrollbar handles. Only used in browsers which support the [`ScrollTimeline`](https://developer.mozilla.org/en-US/docs/Web/API/ScrollTimeline) API, elsewhere the handle is positioned through the `--os-scroll-percent` custom property.
+
+The function receives whether the scrollbar is horizontal and the current `trackSize` and `handleSize` in pixels. It is called again on every update which can change these sizes.
+
+Example: snap the handle to whole pixels while keeping the animation on the compositor:
+
+```js
+OverlayScrollbars(target, {
+  scrollbars: {
+    handleAnimation: ({ trackSize, handleSize }) => ({
+      // jump-none needs at least 2 steps, also when the track has no travel (e.g. no overflow)
+      easing: `steps(${Math.max(2, Math.round(trackSize - handleSize) + 1)}, jump-none)`,
+    }),
+  },
+});
+```
+
+> __Note__: Whole pixel positions also need a whole pixel handle size, e.g. `height: round(down, calc(var(--os-viewport-percent) * 100%), 1px)` on `.os-scrollbar-vertical .os-scrollbar-handle`.
+
 #### TypeScript 
 
 ```ts
@@ -689,6 +715,8 @@ type Options = {
     clickScroll: ScrollbarsClickScrollBehavior;
     // An array of pointer types that shall be supported.
     pointers: string[] | null;
+    // Customizes the scroll timeline animation which positions the scrollbar handles.
+    handleAnimation: ScrollbarsHandleAnimation;
   };
 };
 
@@ -763,6 +791,21 @@ interface ScrollbarsClickScrollBehaviorOptions {
   clickPressDelay: number;
   // The duration in milliseconds it takes to travel one viewport unit during press scroll. Default: `90`.
   pressDistanceDuration: number;
+}
+
+type ScrollbarsHandleAnimation =
+  | ((
+      info: ScrollbarsHandleAnimationInfo
+    ) => Pick<EffectTiming, 'easing'> | false | null | undefined | void)
+  | null;
+
+interface ScrollbarsHandleAnimationInfo {
+  // Whether the scrollbar is horizontal.
+  isHorizontal: boolean;
+  // The size of the track in pixels.
+  trackSize: number;
+  // The size of the handle in pixels.
+  handleSize: number;
 }
 ```
 
