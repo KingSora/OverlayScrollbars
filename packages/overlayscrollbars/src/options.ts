@@ -172,12 +172,13 @@ export interface ScrollbarsHandleAnimationInfo {
 }
 
 /**
- * Customizes the scroll timeline animation which positions a scrollbar handle.
+ * A function returning the timing of the handle animation, called again whenever the sizes change.
  */
 export type ScrollbarsHandleAnimation =
   | ((
       info: ScrollbarsHandleAnimationInfo
     ) => Pick<EffectTiming, 'easing'> | false | null | undefined | void)
+  | false
   | null;
 
 /**
@@ -295,9 +296,8 @@ export type Options = {
      */
     pointers: string[] | null;
     /**
-     * A function which customizes the scroll timeline animation of the scrollbar handles or `null` if the default animation shall be used.
-     * Only used in browsers which support the ScrollTimeline API.
-     * The function is called again on every update which can change the size of a track or handle.
+     * Customizes the handle animation in browsers which support the ScrollTimeline API.
+     * `null` keeps the default animation, `false` creates none so CSS can position the handles.
      */
     handleAnimation: ScrollbarsHandleAnimation;
   };

@@ -42,6 +42,7 @@ import {
   getBoundingClientRect,
   getElementScale,
   addEventListener,
+  isFunction,
 } from '../../support';
 
 export interface ScrollbarStructure {
@@ -136,6 +137,13 @@ export const createScrollbarsSetupElements = (
         currAnimation = null;
       };
       const _setScrollPercentAnimation = (structure: ScrollbarStructure) => {
+        if (handleAnimation === false) {
+          cancelAnimation();
+          currAnimationTransform = [];
+          currAnimationEasing = undefined;
+          return cancelAnimation;
+        }
+
         const { _scrollCoordinates } = structureSetupState;
         const defaultDirectionScroll =
           isDefaultDirectionScrollCoordinates(_scrollCoordinates)[axis];
@@ -150,7 +158,7 @@ export const createScrollbarsSetupElements = (
           getBoundingClientRect(elm)[sizeKey] /
           getElementScale(_scrollOffsetElement)[isHorizontal ? 'w' : 'h'];
         const { easing } =
-          (handleAnimation &&
+          (isFunction(handleAnimation) &&
             handleAnimation({
               isHorizontal,
               trackSize: getUnscaledSize(structure._track),
@@ -373,7 +381,7 @@ export const createScrollbarsSetupElements = (
         addEventListener(
           scrollbar,
           'transitionend',
-          () => handleAnimation && timeline._setScrollPercentAnimation(result)
+          () => isFunction(handleAnimation) && timeline._setScrollPercentAnimation(result)
         ),
       scrollbarsSetupEvents(result, scrollbarsAddRemoveClass, isHorizontal),
     ]);
