@@ -160,7 +160,7 @@ export type ScrollbarsClickScrollBehavior =
     ) => Partial<ScrollbarsClickScrollBehaviorOptions> | false | null | undefined | void);
 
 /**
- * The sizes passed to the `scrollbars.handleAnimation` function, measured with `getBoundingClientRect` along the scrollbar axis.
+ * The sizes passed to the `scrollbars.handleAnimation` function, in CSS pixels along the scrollbar axis and unaffected by scale transforms.
  */
 export interface ScrollbarsHandleAnimationInfo {
   /** Whether the scrollbar is horizontal. */

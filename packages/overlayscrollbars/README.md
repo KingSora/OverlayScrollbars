@@ -627,7 +627,7 @@ The [`PointerTypes`](https://developer.mozilla.org/en-US/docs/Web/API/PointerEve
 
 Customizes the scroll timeline animation which positions the scrollbar handles. Only used in browsers which support the [`ScrollTimeline`](https://developer.mozilla.org/en-US/docs/Web/API/ScrollTimeline) API, elsewhere the handle is positioned through the `--os-scroll-percent` custom property.
 
-The function receives whether the scrollbar is horizontal and the current `trackSize` and `handleSize` in pixels. It is called again on every update which can change these sizes.
+The function receives whether the scrollbar is horizontal and the current `trackSize` and `handleSize` in CSS pixels, unaffected by scale transforms on ancestors. It is called again on every update which can change these sizes.
 
 Example: snap the handle to whole pixels while keeping the animation on the compositor:
 

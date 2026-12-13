@@ -40,6 +40,7 @@ import {
   isDefaultDirectionScrollCoordinates,
   roundCssNumber,
   getBoundingClientRect,
+  getElementScale,
   addEventListener,
 } from '../../support';
 
@@ -145,12 +146,15 @@ export const createScrollbarsSetupElements = (
         ];
         const transform = defaultDirectionScroll ? transformArray : transformArray.reverse();
         const sizeKey = isHorizontal ? 'width' : 'height';
+        const getUnscaledSize = (elm: HTMLElement) =>
+          getBoundingClientRect(elm)[sizeKey] /
+          getElementScale(_scrollOffsetElement)[isHorizontal ? 'w' : 'h'];
         const { easing } =
           (handleAnimation &&
             handleAnimation({
               isHorizontal,
-              trackSize: getBoundingClientRect(structure._track)[sizeKey],
-              handleSize: getBoundingClientRect(structure._handle)[sizeKey],
+              trackSize: getUnscaledSize(structure._track),
+              handleSize: getUnscaledSize(structure._handle),
             })) ||
           {};
 

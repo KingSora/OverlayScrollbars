@@ -26,7 +26,7 @@ import {
   closest,
   push,
   bind,
-  mathRound,
+  getElementScale,
   strWidth,
   strHeight,
   getElementScroll,
@@ -123,9 +123,7 @@ export const createScrollbarsSetupEvents = (
             const getHandleOffset = (handleRect?: DOMRect, trackRect?: DOMRect) =>
               (handleRect || getHandleRect())[leftTopKey] -
               (trackRect || getTrackRect())[leftTopKey];
-            const axisScale =
-              mathRound(getBoundingClientRect(_scrollOffsetElement)[widthHeightKey]) /
-                getOffsetSize(_scrollOffsetElement)[whKey] || 1;
+            const axisScale = getElementScale(_scrollOffsetElement)[whKey];
             const mouseDownScroll = getElementScroll(_scrollOffsetElement)[xyKey];
             const scrollRelative = (deltaScroll: number) => {
               scrollElementTo(_scrollOffsetElement, {
