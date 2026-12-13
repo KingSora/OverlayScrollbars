@@ -110,7 +110,10 @@ const testOption = async () => {
     await nextFrame();
     const offset =
       vertical.handle.getBoundingClientRect().top - vertical.track.getBoundingClientRect().top;
-    should.ok(isWhole(offset), `Handle offset ${offset} at scrollTop ${scrollTop} is a whole pixel.`);
+    should.ok(
+      isWhole(offset),
+      `Handle offset ${offset} at scrollTop ${scrollTop} is a whole pixel.`
+    );
   }
 
   instance.destroy();
@@ -156,7 +159,10 @@ const testCornerAppears = async () => {
   await timeout(scrollbarTransitionWait);
 
   const vertical = getVertical(instance);
-  should.ok(vertical.trackLength < trackLengthBefore, 'The corner made the vertical track shorter.');
+  should.ok(
+    vertical.trackLength < trackLengthBefore,
+    'The corner made the vertical track shorter.'
+  );
   should.ok(
     Math.abs(lastCall(false).trackSize - vertical.trackLength) < 0.01,
     `handleAnimation is called again after the transition with the final track length (${lastCall(false).trackSize} vs ${vertical.trackLength}).`

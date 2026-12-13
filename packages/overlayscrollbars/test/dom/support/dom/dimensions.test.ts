@@ -91,7 +91,10 @@ describe('dom dimensions', () => {
   });
 
   describe('getElementScale', () => {
-    const createSizedElm = (rect: { width: number; height: number }, offset: { w: number; h: number }) => {
+    const createSizedElm = (
+      rect: { width: number; height: number },
+      offset: { w: number; h: number }
+    ) => {
       const elm = createDiv();
       elm.getBoundingClientRect = () => rect as DOMRect;
       Object.defineProperty(elm, 'offsetWidth', { value: offset.w });
