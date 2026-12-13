@@ -8,6 +8,7 @@ import {
   getScrollSize,
   getFractionalSize,
   getBoundingClientRect,
+  getElementScale,
   hasDimensions,
   domRectHasDimensions,
   domRectAppeared,
@@ -87,6 +88,35 @@ describe('dom dimensions', () => {
 
   test('getBoundingClientRect', () => {
     expect(getBoundingClientRect(document.body)).toEqual(document.body.getBoundingClientRect());
+  });
+
+  describe('getElementScale', () => {
+    const createSizedElm = (rect: { width: number; height: number }, offset: { w: number; h: number }) => {
+      const elm = createDiv();
+      elm.getBoundingClientRect = () => rect as DOMRect;
+      Object.defineProperty(elm, 'offsetWidth', { value: offset.w });
+      Object.defineProperty(elm, 'offsetHeight', { value: offset.h });
+      return elm;
+    };
+
+    test('untransformed element', () => {
+      const elm = createSizedElm({ width: 300, height: 150 }, { w: 300, h: 150 });
+      expect(getElementScale(elm)).toEqual({ w: 1, h: 1 });
+    });
+
+    test('scaled element', () => {
+      const elm = createSizedElm({ width: 450, height: 300 }, { w: 300, h: 150 });
+      expect(getElementScale(elm)).toEqual({ w: 1.5, h: 2 });
+    });
+
+    test('rounds the rendered size like offset sizes', () => {
+      const elm = createSizedElm({ width: 450.4, height: 149.6 }, { w: 300, h: 150 });
+      expect(getElementScale(elm)).toEqual({ w: 1.5, h: 1 });
+    });
+
+    test('element without size', () => {
+      expect(getElementScale(createDiv())).toEqual({ w: 1, h: 1 });
+    });
   });
 
   test('domRectHasDimensions', () => {
