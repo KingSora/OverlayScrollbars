@@ -23,9 +23,9 @@ const stepsEasing = (trackSize: number, handleSize: number) =>
 const rows = (count: number) =>
   Array.from({ length: count }, (_, i) => `<div class="row">row ${i + 1}</div>`).join('');
 
-const createHost = (scaled = false) => {
+const createHost = (scaled = false, hostClass = '') => {
   const host = document.createElement('div');
-  host.className = 'host';
+  host.className = `host ${hostClass}`;
   host.innerHTML = rows(37);
   const container = scaled ? document.createElement('div') : host;
   if (scaled) {
@@ -63,6 +63,12 @@ const getVertical = (instance: OverlayScrollbars) => {
     easing: animation?.effect?.getTiming().easing,
   };
 };
+
+// the scroll-timeline animation OverlayScrollbars creates, as opposed to CSS animations and transitions
+const getScriptAnimations = (handle: HTMLElement) =>
+  handle
+    .getAnimations()
+    .filter((anim) => !(anim instanceof CSSAnimation) && !(anim instanceof CSSTransition));
 
 const testDefault = async () => {
   const { host, remove } = createHost();
@@ -227,6 +233,64 @@ const testOptionsAtRuntime = async () => {
   remove();
 };
 
+const testCssPositionsHandles = async () => {
+  if (!CSS.supports('timeline-scope', '--a')) {
+    return;
+  }
+
+  const reference = createHost();
+  const cssHost = createHost(false, 'css-handle');
+  const referenceInstance = OverlayScrollbars(reference.host, {});
+  const instance = OverlayScrollbars(cssHost.host, { scrollbars: { handleAnimation: false } });
+  await nextFrame();
+
+  const { scrollbarHorizontal, scrollbarVertical } = instance.elements();
+  should.equal(
+    getScriptAnimations(scrollbarHorizontal.handle).length +
+      getScriptAnimations(scrollbarVertical.handle).length,
+    0,
+    'With false OverlayScrollbars creates no handle animations.'
+  );
+
+  const verticalOffset = (osInstance: OverlayScrollbars) => {
+    const { track, handle } = osInstance.elements().scrollbarVertical;
+    return handle.getBoundingClientRect().top - track.getBoundingClientRect().top;
+  };
+  const { viewport } = instance.elements();
+  for (const scrollTop of [37, 123, 250, viewport.scrollHeight - viewport.clientHeight]) {
+    viewport.scrollTop = scrollTop;
+    referenceInstance.elements().viewport.scrollTop = scrollTop;
+    await nextFrame();
+    const cssOffset = verticalOffset(instance);
+    const defaultOffset = verticalOffset(referenceInstance);
+    should.ok(
+      Math.abs(cssOffset - defaultOffset) < 0.01,
+      `The README CSS places the handle like the default animation at scrollTop ${scrollTop} (${cssOffset} vs ${defaultOffset}).`
+    );
+  }
+
+  instance.options({ scrollbars: { handleAnimation: null } });
+  await nextFrame();
+  should.equal(
+    getScriptAnimations(scrollbarVertical.handle).length,
+    1,
+    'Changing false to null restores the animation of OverlayScrollbars.'
+  );
+
+  instance.options({ scrollbars: { handleAnimation: false } });
+  await nextFrame();
+  should.equal(
+    getScriptAnimations(scrollbarVertical.handle).length,
+    0,
+    'Changing null to false removes the animation again.'
+  );
+
+  instance.destroy();
+  referenceInstance.destroy();
+  cssHost.remove();
+  reference.remove();
+};
+
 const testWithoutScrollTimeline = async () => {
   const { host, remove } = createHost();
   const { calls, handleAnimation } = createRecorder();
@@ -238,6 +302,14 @@ const testWithoutScrollTimeline = async () => {
   await nextFrame();
 
   should.equal(calls.length, 0, 'Without ScrollTimeline handleAnimation is never called.');
+
+  instance.options({ scrollbars: { handleAnimation: false } });
+  await nextFrame();
+  should.equal(
+    getScriptAnimations(instance.elements().scrollbarVertical.handle).length,
+    0,
+    'Without ScrollTimeline false creates no animation either.'
+  );
 
   instance.destroy();
   remove();
@@ -255,6 +327,7 @@ startBtn?.addEventListener('click', async () => {
       await testCornerAppears();
       await testScaledAncestor();
       await testOptionsAtRuntime();
+      await testCssPositionsHandles();
     } else {
       await testWithoutScrollTimeline();
     }

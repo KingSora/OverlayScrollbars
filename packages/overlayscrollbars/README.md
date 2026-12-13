@@ -623,7 +623,7 @@ The [`PointerTypes`](https://developer.mozilla.org/en-US/docs/Web/API/PointerEve
 
 | type  | default |
 | :--- | :--- |
-| `((info: ScrollbarsHandleAnimationInfo) => { easing?: string } \| null \| undefined) \| null` | `null` |
+| `((info: ScrollbarsHandleAnimationInfo) => { easing?: string } \| null \| undefined) \| false \| null` | `null` |
 
 Customizes the scroll timeline animation which positions the scrollbar handles. Only used in browsers which support the [`ScrollTimeline`](https://developer.mozilla.org/en-US/docs/Web/API/ScrollTimeline) API, elsewhere the handle is positioned through the `--os-scroll-percent` custom property.
 
@@ -643,6 +643,31 @@ OverlayScrollbars(target, {
 ```
 
 > __Note__: Whole pixel positions also need a whole pixel handle size, e.g. `height: round(down, calc(var(--os-viewport-percent) * 100%), 1px)` on `.os-scrollbar-vertical .os-scrollbar-handle`.
+
+#### Positioning the handles with CSS
+
+`false` creates no animation, so your CSS can position the handles instead, e.g. with a [scroll-driven animation](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_scroll-driven_animations). OverlayScrollbars then doesn't position the handles itself in browsers which support the ScrollTimeline API.
+
+This positions the vertical handle like the default animation does, as a starting point for your own keyframes or timing function:
+
+```css
+@supports (timeline-scope: --a) {
+  [data-overlayscrollbars] { timeline-scope: --viewport-y; }
+  [data-overlayscrollbars-viewport] { scroll-timeline: --viewport-y block; }
+  .os-scrollbar-vertical .os-scrollbar-handle {
+    animation: handle-y linear both;
+    animation-timeline: --viewport-y;
+  }
+}
+@keyframes handle-y { to { translate: 0 calc(100cqh - 100%); } }
+```
+
+```js
+// keep the default animation where the CSS above doesn't apply
+OverlayScrollbars(target, {
+  scrollbars: { handleAnimation: CSS.supports('timeline-scope', '--a') ? false : null },
+});
+```
 
 #### TypeScript 
 
@@ -797,6 +822,7 @@ type ScrollbarsHandleAnimation =
   | ((
       info: ScrollbarsHandleAnimationInfo
     ) => Pick<EffectTiming, 'easing'> | false | null | undefined | void)
+  | false
   | null;
 
 interface ScrollbarsHandleAnimationInfo {
