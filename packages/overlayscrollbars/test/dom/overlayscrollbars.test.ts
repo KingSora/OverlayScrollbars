@@ -674,6 +674,44 @@ describe('overlayscrollbars', () => {
       );
     });
 
+    test('direction change with a content mutation which does not change the content size', async () => {
+      const wrapper = document.createElement('div');
+      const target = document.createElement('div');
+      const text = document.createElement('span');
+      const style = document.createElement('style');
+      style.textContent = '.rtl * { direction: rtl; }';
+      target.append(text);
+      wrapper.append(style, target);
+      bodyElm.append(wrapper);
+
+      const osInstance = OverlayScrollbars(target, {});
+      const { scrollbar } = osInstance.elements().scrollbarVertical;
+      expect(scrollbar.classList.contains('os-scrollbar-rtl')).toBe(false);
+
+      const updatedFn = vi.fn();
+      osInstance.on('updated', updatedFn);
+
+      wrapper.className = 'rtl';
+      text.textContent = 'שלום';
+      await Promise.resolve();
+      vi.runAllTimers();
+
+      expect(updatedFn).toHaveBeenCalledTimes(1);
+      expect(updatedFn).toHaveBeenLastCalledWith(
+        osInstance,
+        expect.objectContaining({
+          updateHints: expect.objectContaining({
+            directionChanged: true,
+            contentMutation: false,
+          }),
+        })
+      );
+      expect(scrollbar.classList.contains('os-scrollbar-rtl')).toBe(true);
+
+      osInstance.destroy();
+      wrapper.remove();
+    });
+
     describe('environment resize listener', () => {
       test('without overflow', () => {
         const updated = vi.fn();
