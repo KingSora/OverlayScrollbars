@@ -246,7 +246,7 @@ export const createObserversSetup = (
 
     setDirection(updateHints);
 
-    if (_contentMutation && !fromRecords) {
+    if ((_contentMutation || updateHints._directionChanged) && !fromRecords) {
       onObserversUpdatedDebounced(
         updateHints,
         contentChangedThroughEvent ? debounceEvent : debounceMutation
