@@ -1,4 +1,4 @@
-import { forwardRef, useState } from 'react';
+import { forwardRef, StrictMode, useState } from 'react';
 import { describe, test, beforeEach, afterEach, expect, vi } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -435,6 +435,35 @@ describe('OverlayScrollbarsComponent', () => {
     expect(onInitialized).toHaveBeenCalledTimes(1);
     expect(onUpdated).toHaveBeenCalledTimes(3);
     expect(onUpdated2).toHaveBeenCalledTimes(2);
+  });
+
+  test('preserves the scroll position when effects restart on the same element', () => {
+    const positions: number[][] = [];
+    const destroyed = vi.fn();
+    const { unmount } = render(
+      <StrictMode>
+        <OverlayScrollbarsComponent
+          events={{
+            initialized(instance) {
+              const { target, scrollOffsetElement } = instance.elements();
+              expect(target).toHaveAttribute('data-overlayscrollbars-initialize');
+              positions.push([scrollOffsetElement.scrollLeft, scrollOffsetElement.scrollTop]);
+              scrollOffsetElement.scrollLeft = 149;
+              scrollOffsetElement.scrollTop = 451;
+            },
+            destroyed,
+          }}
+        />
+      </StrictMode>
+    );
+
+    expect(positions).toEqual([
+      [0, 0],
+      [149, 451],
+    ]);
+    expect(destroyed).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(destroyed).toHaveBeenCalledTimes(2);
   });
 
   test('destroy', () => {

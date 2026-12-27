@@ -1,7 +1,8 @@
 // keep React in the scope to not break users which aren't using react-jsx runtime (react pre v17)
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-import React, { forwardRef, useEffect, useRef, useImperativeHandle } from 'react';
-import type { OverlayScrollbars, PartialOptions, EventListeners } from 'overlayscrollbars';
+import React, { forwardRef, useEffect, useLayoutEffect, useRef, useImperativeHandle } from 'react';
+import { OverlayScrollbars } from 'overlayscrollbars';
+import type { PartialOptions, EventListeners } from 'overlayscrollbars';
 
 import type {
   ComponentPropsWithoutRef,
@@ -11,6 +12,8 @@ import type {
   ReactElement,
 } from 'react';
 import { useOverlayScrollbars } from './useOverlayScrollbars';
+
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 type OverlayScrollbarsComponentBaseProps<T extends ElementType = 'div'> =
   ComponentPropsWithoutRef<T> & {
@@ -45,6 +48,33 @@ const OverlayScrollbarsComponent = <T extends ElementType = 'div'>(
   const elementRef = useRef<ComponentRef<T>>(null);
   const childrenRef = useRef<HTMLDivElement>(null);
   const [initialize, osInstance] = useOverlayScrollbars({ options, events, defer });
+  const scrollRef = useRef<{ target: HTMLElement; left: number; top: number } | null>(null);
+
+  useIsomorphicLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    scrollRef.current = null;
+
+    if (scroll && scroll.target === elementRef.current) {
+      // destroy() removed this attribute. Restore native scrolling before paint so
+      // initialization can transfer the host's position to the new viewport.
+      scroll.target.setAttribute('data-overlayscrollbars-initialize', '');
+      scroll.target.scrollLeft = scroll.left;
+      scroll.target.scrollTop = scroll.top;
+    }
+
+    return () => {
+      // Read the viewport before React hides an Activity. Passive cleanup sees zero offsets.
+      const instance = osInstance();
+      if (element !== 'body' && OverlayScrollbars.valid(instance)) {
+        const { target, scrollOffsetElement } = instance.elements();
+        scrollRef.current = {
+          target,
+          left: scrollOffsetElement.scrollLeft,
+          top: scrollOffsetElement.scrollTop,
+        };
+      }
+    };
+  }, [element, osInstance]);
 
   useEffect(() => {
     const { current: elm } = elementRef;
