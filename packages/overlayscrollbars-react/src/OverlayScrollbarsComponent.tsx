@@ -1,7 +1,15 @@
 // keep React in the scope to not break users which aren't using react-jsx runtime (react pre v17)
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-import React, { forwardRef, useEffect, useRef, useImperativeHandle } from 'react';
-import type { OverlayScrollbars, PartialOptions, EventListeners } from 'overlayscrollbars';
+import React, {
+  forwardRef,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useImperativeHandle,
+} from 'react';
+import { OverlayScrollbars } from 'overlayscrollbars';
+import type { PartialOptions, EventListeners } from 'overlayscrollbars';
 
 import type {
   ComponentPropsWithoutRef,
@@ -11,6 +19,8 @@ import type {
   ReactElement,
 } from 'react';
 import { useOverlayScrollbars } from './useOverlayScrollbars';
+
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 type OverlayScrollbarsComponentBaseProps<T extends ElementType = 'div'> =
   ComponentPropsWithoutRef<T> & {
@@ -44,7 +54,57 @@ const OverlayScrollbarsComponent = <T extends ElementType = 'div'>(
   const Tag = element;
   const elementRef = useRef<ComponentRef<T>>(null);
   const childrenRef = useRef<HTMLDivElement>(null);
-  const [initialize, osInstance] = useOverlayScrollbars({ options, events, defer });
+  const scrollRef = useRef<{ target: HTMLElement; left: number; top: number } | null>(null);
+  const componentEvents = useMemo<EventListeners>(() => {
+    const { initialized, ...otherEvents } = events || {};
+    const restoreScroll = (instance: OverlayScrollbars) => {
+      const scroll = scrollRef.current;
+      scrollRef.current = null;
+
+      // The host may not be scrollable. Restore on the viewport before notifying listeners.
+      if (scroll) {
+        const { target, scrollOffsetElement } = instance.elements();
+        if (target === scroll.target) {
+          scrollOffsetElement.scrollLeft = scroll.left;
+          scrollOffsetElement.scrollTop = scroll.top;
+        }
+      }
+    };
+    return { ...otherEvents, initialized: [restoreScroll].concat(initialized || []) };
+  }, [events]);
+  const [initialize, osInstance] = useOverlayScrollbars({
+    options,
+    events: componentEvents,
+    defer,
+  });
+
+  useIsomorphicLayoutEffect(() => {
+    const scroll = scrollRef.current;
+
+    if (scroll && scroll.target === elementRef.current) {
+      // Let users keep scrolling while initialization is deferred. If the host
+      // accepts the position, initialization will pick up its latest offset.
+      const { target, left, top } = scroll;
+      target.setAttribute('data-overlayscrollbars-initialize', '');
+      target.scrollTo?.({ left, top, behavior: 'instant' });
+      if (target.scrollLeft === left && target.scrollTop === top) {
+        scrollRef.current = null;
+      }
+    }
+
+    return () => {
+      // Read the viewport before React hides an Activity. Passive cleanup sees zero offsets.
+      const instance = osInstance();
+      if (element !== 'body' && OverlayScrollbars.valid(instance)) {
+        const { target, scrollOffsetElement } = instance.elements();
+        scrollRef.current = {
+          target,
+          left: scrollOffsetElement.scrollLeft,
+          top: scrollOffsetElement.scrollTop,
+        };
+      }
+    };
+  }, [element, osInstance]);
 
   useEffect(() => {
     const { current: elm } = elementRef;
