@@ -440,6 +440,10 @@ describe('OverlayScrollbarsComponent', () => {
   test('preserves the scroll position when effects restart on the same element', () => {
     const positions: number[][] = [];
     const destroyed = vi.fn();
+    const scrollTo = vi.fn(function (this: HTMLElement, { left, top }: ScrollToOptions) {
+      this.scrollLeft = left!;
+      this.scrollTop = top!;
+    });
     const { unmount } = render(
       <StrictMode>
         <OverlayScrollbarsComponent
@@ -447,6 +451,7 @@ describe('OverlayScrollbarsComponent', () => {
             initialized(instance) {
               const { target, scrollOffsetElement } = instance.elements();
               expect(target).toHaveAttribute('data-overlayscrollbars-initialize');
+              Object.assign(target, { scrollTo });
               positions.push([scrollOffsetElement.scrollLeft, scrollOffsetElement.scrollTop]);
               scrollOffsetElement.scrollLeft = 149;
               scrollOffsetElement.scrollTop = 451;
@@ -457,6 +462,7 @@ describe('OverlayScrollbarsComponent', () => {
       </StrictMode>
     );
 
+    expect(scrollTo).toHaveBeenCalledWith({ left: 149, top: 451, behavior: 'instant' });
     expect(positions).toEqual([
       [0, 0],
       [149, 451],
@@ -464,6 +470,36 @@ describe('OverlayScrollbarsComponent', () => {
     expect(destroyed).toHaveBeenCalledTimes(1);
     unmount();
     expect(destroyed).toHaveBeenCalledTimes(2);
+  });
+
+  test('restores the viewport before user listeners even when the host cannot scroll', () => {
+    const positions: number[] = [];
+    render(
+      <StrictMode>
+        <OverlayScrollbarsComponent
+          events={{
+            initialized: [
+              (instance) => {
+                const { target, scrollOffsetElement } = instance.elements();
+                // Model overflow: clip on the host, which jsdom does not implement.
+                Object.defineProperty(target, 'scrollTop', {
+                  get: () => 0,
+                  set: () => {},
+                  configurable: true,
+                });
+                positions.push(scrollOffsetElement.scrollTop);
+                scrollOffsetElement.scrollTop = 120;
+              },
+              (instance) => {
+                positions.push(instance.elements().scrollOffsetElement.scrollTop);
+              },
+            ],
+          }}
+        />
+      </StrictMode>
+    );
+
+    expect(positions).toEqual([0, 120, 120, 120]);
   });
 
   test('destroy', () => {
